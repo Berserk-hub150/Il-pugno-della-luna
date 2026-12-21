@@ -13,12 +13,12 @@ function element(){
  return {getContext:()=>blank,style:{},classList:{toggle:noop},focus:noop,addEventListener:noop,
   showModal(){this.open=true;},close(){this.open=false;}};
 }
-function game(RTCPeerConnection){
+function game(RTCPeerConnection,localStorage){
  const el={},events={};
  const g={addEventListener:(k,fn)=>events[k]=fn,requestAnimationFrame:noop,performance,console,
   setTimeout,clearTimeout,innerWidth:1152,innerHeight:648,navigator:{},document:{
    getElementById:id=>el[id]??=element(),createElement:element,addEventListener:noop},
-  el,events,atob,btoa,RTCPeerConnection};
+  el,events,atob,btoa,RTCPeerConnection,localStorage};
  g.window=g;script.runInNewContext(g);
  g.steps=n=>{while(n-->0)g.__dbg.step();};
  g.key=code=>{g.__dbg.KP.add(code);g.steps(1);};
@@ -70,7 +70,7 @@ async function multiplayer(){
   setRemoteDescription(d){
    assert.equal(d.type,this.side?'offer':'answer');
    if(!this.side){
-    peers[1].ondatachannel({channel:peers[1].createDataChannel('pugno-1')});
+    peers[1].ondatachannel({channel:peers[1].createDataChannel('pugno-2')});
     peers.forEach(p=>p.channel.onopen());
    }
   }
@@ -127,4 +127,20 @@ async function multiplayer(){
  peers[1].channel.onmessage({data:'[]'});assert.equal(b.__G.scene,'lobby');
  console.log('PASS invite exchange, synchronized selection, combat, pause, rematch and disconnect ('+checks+' comparisons)');
 }
-combat();multiplayer().catch(e=>{console.error(e);process.exit(1);});
+function shop(){
+ const data={};
+ const storage={getItem:k=>data[k],setItem:(k,v)=>data[k]=v};
+ let g=game(null,storage);
+ const read=()=>JSON.parse(data.pugno_shop_v1);
+ g.__G.menuSel=4;g.key('Enter');assert.equal(g.__G.scene,'shop');
+ g.key('ArrowDown');g.key('Enter');assert.equal(data.pugno_shop_v1,undefined);
+ g.key('Enter');assert.deepEqual(read(),{coins:0,owned:[0,1],skin:1});
+ g.key('ArrowDown');g.key('Enter');assert.equal(read().skin,1);
+ g=game(null,storage);g.duel();
+ assert.equal(g.__F.p[0].def.styleId,1);
+ assert.equal(g.__F.p[0].def.hp,g.__dbg.DEFS[0].hp);
+ g.__F.phase='ko';g.__F.pt=259;g.__F.result=0;g.__F.wins=[2,0];g.steps(15);
+ assert.equal(read().coins,35);
+ console.log('PASS preview, confirmation, purchase, balance, reload, equipment and single reward');
+}
+combat();shop();multiplayer().catch(e=>{console.error(e);process.exit(1);});
